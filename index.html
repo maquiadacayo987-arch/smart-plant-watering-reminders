@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌱 Smart Plant Watering Monitor</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .header h1 {
+            font-size: 2.8rem;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+        
+        .header p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+        
+        .status-indicators {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 50px;
+            font-weight: bold;
+        }
+        
+        .indicator-dot {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+        }
+        
+        .dot-need-water { background-color: #e74c3c; }
+        .dot-ok { background-color: #2ecc71; }
+        .dot-too-wet { background-color: #3498db; }
+        
+        .alert-banner {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+            padding: 25px;
+            border-radius: 15px;
+            text-align: center;
+            margin: 30px 0;
+            display: none;
+            animation: pulse 2s infinite;
+            box-shadow: 0 10px 30px rgba(231, 76, 60, 0.3);
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+        
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            text-align: center;
+        }
+        
+        .card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+        }
+        
+        .card.main-card {
+            grid-column: span 2;
+        }
+        
+        .card.moisture-need-water {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+        }
+        
+        .card.moisture-ok {
+            background: linear-gradient(135deg, #2ecc71, #27ae60);
+            color: white;
+        }
+        
+        .card.moisture-too-wet {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+        }
+        
+        .card-icon {
+            font-size: 3.5rem;
+            margin-bottom: 20px;
+            display: block;
+        }
+        
+        .value {
+            font-size: 4.5rem;
+            font-weight: bold;
+            margin: 15px 0;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .status {
+            font-size: 1.8rem;
+            font-weight: bold;
+            margin: 10px 0;
+            padding: 10px 20px;
+            border-radius: 50px;
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+        }
+        
+        .card-title {
+            font-size: 1.4rem;
+            margin-bottom: 15px;
+            color: inherit;
+            opacity: 0.9;
+        }
+        
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+        
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 0;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        
+        .info-item:last-child {
+            border-bottom: none;
+        }
+        
+        .info-label {
+            font-weight: 600;
+            color: #666;
+        }
+        
+        .info-value {
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+        
+        .last-update {
+            font-size: 0.9rem;
+            color: #888;
+            margin-top: 10px;
+            text-align: right;
+        }
+        
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        
+        .connected { background-color: #2ecc71; }
+        .disconnected { background-color: #e74c3c; }
+        
+        @media (max-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .card.main-card {
+                grid-column: span 1;
+            }
+            
+            .header h1 {
+                font-size: 2.2rem;
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .value {
+                font-size: 3.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>
+                <span>🌱</span>
+                Smart Plant Watering Monitor
+                <span>💧</span>
+            </h1>
+            <p>Real-time monitoring of your plant's soil moisture level</p>
+            
+            <div class="status-indicators">
+                <div class="indicator">
+                    <div class="indicator-dot dot-need-water"></div>
+                    <span>0-30%: NEED WATER</span>
+                </div>
+                <div class="indicator">
+                    <div class="indicator-dot dot-ok"></div>
+                    <span>31-70%: OK</span>
+                </div>
+                <div class="indicator">
+                    <div class="indicator-dot dot-too-wet"></div>
+                    <span>71-100%: TOO WET</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="alert-banner" id="alertBanner">
+            <h2>🚨 IMMEDIATE WATERING NEEDED!</h2>
+            <p>Your plant's soil moisture is critically low! Water your plant immediately.</p>
+        </div>
+
+        <div class="dashboard-grid">
+            <div class="card main-card" id="moistureCard">
+                <div class="card-icon">💧</div>
+                <h2 class="card-title">Soil Moisture Level</h2>
+                <div class="value" id="moistureValue">--%</div>
+                <div class="status" id="moistureStatus">Connecting...</div>
+                <p>Current soil hydration status</p>
+            </div>
+
+            <div class="card">
+                <div class="card-icon">🌡️</div>
+                <h2 class="card-title">Temperature</h2>
+                <div class="value" id="temperatureValue">--°C</div>
+                <div class="status">Environment</div>
+                <p>Ambient temperature reading</p>
+            </div>
+
+            <div class="card">
+                <div class="card-icon">💨</div>
+                <h2 class="card-title">Humidity</h2>
+                <div class="value" id="humidityValue">--%</div>
+                <div class="status">Air Humidity</div>
+                <p>Relative humidity level</p>
+            </div>
+        </div>
+
+        <div class="info-grid">
+            <div class="info-item">
+                <span class="info-label">Water Needed:</span>
+                <span class="info-value" id="waterNeededStatus">--</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Last Updated:</span>
+                <span class="info-value" id="lastUpdate">--</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">WiFi Status:</span>
+                <div class="connection-status">
+                    <span class="status-dot connected"></span>
+                    <span class="info-value" id="wifiStatus">Connected</span>
+                </div>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Firebase Status:</span>
+                <div class="connection-status">
+                    <span class="status-dot" id="firebaseDot"></span>
+                    <span class="info-value" id="firebaseStatus">Connecting...</span>
+                </div>
+            </div>
+            <div class="info-item">
+                <span class="info-label">System Uptime:</span>
+                <span class="info-value" id="uptime">--</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Plant Health:</span>
+                <span class="info-value" id="plantHealth">--</span>
+            </div>
+        </div>
+        
+        <div class="last-update">
+            Data updates every 5 seconds • System is live
+        </div>
+    </div>
+
+    <script>
+        // Firebase Configuration - UPDATE THESE VALUES!
+        const firebaseConfig = {
+                apiKey: "AIzaSyB0L0_NE_bXquh0utC00if7PU45NDJtUrE",
+                authDomain: "smart-plant-watering-e2811.firebaseapp.com",
+                databaseURL: "https://smart-plant-watering-e2811-default-rtdb.firebaseio.com",
+                projectId: "smart-plant-watering-e2811",
+                storageBucket: "smart-plant-watering-e2811.firebasestorage.app",
+                messagingSenderId: "422921066008",
+                appId: "1:422921066008:web:9d1bb79852ab6e7e0b156d"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        let lastUpdateTime = null;
+
+        function updateDashboard(data) {
+            // Update moisture percentage and status
+            if (data.moisture !== undefined) {
+                const moistureCard = document.getElementById('moistureCard');
+                const moistureValue = document.getElementById('moistureValue');
+                const moistureStatus = document.getElementById('moistureStatus');
+                const alertBanner = document.getElementById('alertBanner');
+                const waterNeeded = document.getElementById('waterNeededStatus');
+                const plantHealth = document.getElementById('plantHealth');
+                
+                moistureValue.textContent = data.moisture + '%';
+                
+                // Apply status based on moisture level
+                if (data.moisture <= 30) {
+                    moistureStatus.textContent = 'NEED WATER 🚨';
+                    moistureCard.className = 'card main-card moisture-need-water';
+                    alertBanner.style.display = 'block';
+                    waterNeeded.textContent = 'YES (Urgent)';
+                    plantHealth.textContent = '⚠️ Critical';
+                    plantHealth.style.color = '#e74c3c';
+                } else if (data.moisture <= 70) {
+                    moistureStatus.textContent = 'OK ✅';
+                    moistureCard.className = 'card main-card moisture-ok';
+                    alertBanner.style.display = 'none';
+                    waterNeeded.textContent = 'NO';
+                    plantHealth.textContent = '🌱 Healthy';
+                    plantHealth.style.color = '#2ecc71';
+                } else {
+                    moistureStatus.textContent = 'TOO WET 💦';
+                    moistureCard.className = 'card main-card moisture-too-wet';
+                    alertBanner.style.display = 'none';
+                    waterNeeded.textContent = 'NO';
+                    plantHealth.textContent = 'Overwatered';
+                    plantHealth.style.color = '#3498db';
+                }
+            }
+
+            // Update temperature
+            if (data.temperature !== undefined) {
+                document.getElementById('temperatureValue').textContent = 
+                    data.temperature.toFixed(1) + '°C';
+            }
+
+            // Update humidity
+            if (data.humidity !== undefined) {
+                document.getElementById('humidityValue').textContent = 
+                    data.humidity.toFixed(1) + '%';
+            }
+
+            // Update last update time
+            if (data.lastUpdate) {
+                const updateTime = parseInt(data.lastUpdate);
+                const now = Date.now();
+                const secondsAgo = Math.floor((now - updateTime) / 1000);
+                
+                if (secondsAgo < 60) {
+                    document.getElementById('lastUpdate').textContent = `${secondsAgo} seconds ago`;
+                } else if (secondsAgo < 3600) {
+                    document.getElementById('lastUpdate').textContent = `${Math.floor(secondsAgo / 60)} minutes ago`;
+                } else {
+                    document.getElementById('lastUpdate').textContent = `${Math.floor(secondsAgo / 3600)} hours ago`;
+                }
+                
+                // Update uptime
+                const uptimeHours = Math.floor(updateTime / 3600000);
+                const uptimeDays = Math.floor(uptimeHours / 24);
+                if (uptimeDays > 0) {
+                    document.getElementById('uptime').textContent = `${uptimeDays}d ${uptimeHours % 24}h`;
+                } else {
+                    document.getElementById('uptime').textContent = `${uptimeHours}h`;
+                }
+            }
+        }
+
+        // Initialize real-time listener
+        database.ref('plant').on('value', (snapshot) => {
+            const data = snapshot.val();
+            if (data) {
+                updateDashboard(data);
+                
+                // Update Firebase connection status
+                const firebaseStatus = document.getElementById('firebaseStatus');
+                const firebaseDot = document.getElementById('firebaseDot');
+                firebaseStatus.textContent = 'Connected ✅';
+                firebaseDot.className = 'status-dot connected';
+                
+                // Update WiFi status
+                document.getElementById('wifiStatus').textContent = 'Connected ✅';
+            }
+        }, (error) => {
+            console.error('Firebase error:', error);
+            const firebaseStatus = document.getElementById('firebaseStatus');
+            const firebaseDot = document.getElementById('firebaseDot');
+            firebaseStatus.textContent = 'Error ❌';
+            firebaseDot.className = 'status-dot disconnected';
+        });
+
+        // Check connection status
+        database.ref('.info/connected').on('value', (snapshot) => {
+            if (snapshot.val() === true) {
+                const firebaseStatus = document.getElementById('firebaseStatus');
+                const firebaseDot = document.getElementById('firebaseDot');
+                firebaseStatus.textContent = 'Connected ✅';
+                firebaseDot.className = 'status-dot connected';
+            } else {
+                const firebaseStatus = document.getElementById('firebaseStatus');
+                const firebaseDot = document.getElementById('firebaseDot');
+                firebaseStatus.textContent = 'Disconnected ❌';
+                firebaseDot.className = 'status-dot disconnected';
+            }
+        });
+
+        console.log('🌱 Smart Plant Watering Dashboard Started!');
+        console.log(`Firebase Project: ${firebaseConfig.projectId}`);
+    </script>
+</body>
+</html>
